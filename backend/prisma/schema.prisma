@@ -1,0 +1,122 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Status {
+  AVAILABLE
+  RENTED
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  EXPIRED
+  CANCELED
+}
+
+model User {
+  id           String  @id @default(uuid()) @db.VarChar(100)
+  name         String  @db.VarChar(30)
+  email        String  @unique @db.VarChar(30)
+  password     String  @db.VarChar(100)
+  phone_number String? @db.VarChar(20)
+  address      String? @db.VarChar(30)
+  avatar       String @db.VarChar(150)
+  role         Role
+
+  token  Token[]
+  rental Rental[]
+}
+
+model Token {
+  id            String   @id @default(uuid()) @db.VarChar(100)
+  token         String   @db.VarChar(500)
+  expired_at    DateTime
+  is_logged_out Boolean
+
+  user    User   @relation(fields: [user_id], references: [id])
+  user_id String @db.VarChar(100)
+}
+
+model Car {
+  id          String   @id @default(uuid()) @db.VarChar(100)
+  name        String   @db.VarChar(50)
+  brand       String   @db.VarChar(50)
+  year        Int      @db.Integer
+  color       String   @db.VarChar(20)
+  license_car String   @unique @db.VarChar(10)
+  price       Int      @db.Integer
+  thumbnail   String   @db.VarChar(100)
+  status      Status
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  rental    Rental[]
+  car_image CarImage[]
+
+  @@map("cars")
+}
+
+model CarImage {
+  id        String @id @default(uuid()) @db.VarChar(100)
+  image_url String @db.VarChar(100)
+
+  car    Car    @relation(fields: [car_id], references: [id])
+  car_id String @db.VarChar(100)
+
+  @@map("carImages")
+}
+
+model Rental {
+  id          String     @id @default(uuid()) @db.VarChar(100)
+  start_date  DateTime
+  end_date    DateTime
+  total_price Int        @db.Integer
+  created_at  DateTime   @default(now())
+  updated_at  DateTime   @updatedAt
+
+  payment Payment?
+  car     Car    @relation(fields: [car_id], references: [id])
+  user    User   @relation(fields: [user_id], references: [id])
+  
+  user_id String @db.VarChar(100)
+  car_id  String @db.VarChar(100)
+
+  @@map("rentals")
+}
+
+model Payment {
+  id             String     @id @default(uuid()) @db.VarChar(100)
+  order_id       String     @db.VarChar(50)
+  amount         Int        @db.Integer
+  status         PaymentStatus  @default(PENDING)
+  payment_date   DateTime?
+  transaction_id String?  @db.VarChar(100)
+  payment_type   String?  @db.VarChar(30)
+
+  created_at     DateTime   @default(now())
+  updated_at     DateTime   @updatedAt
+
+  rental    Rental @relation(fields: [rental_id], references: [id])
+  rental_id String  @unique @db.VarChar(100)
+
+  @@map("payments")
+}

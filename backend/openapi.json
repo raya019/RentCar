@@ -1,0 +1,989 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "Car Rental API", "version": "1.0.0" },
+  "servers": [
+    { "url": "http://localhost:3000", "description": "Local server" }
+  ],
+
+  "paths": {
+    "/api/register": {
+      "post": {
+        "tags": ["Public API"],
+        "summary": "Register",
+
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string" },
+                  "email": { "type": "string", "format": "email" },
+                  "password": { "type": "string", "minLength": 8 }
+                },
+                "required": ["name", "email", "password"]
+              },
+              "example": {
+                "name": "John Doe",
+                "email": "GtE9A@example.com",
+                "password": "secret1234"
+              }
+            }
+          }
+        },
+
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebResponse"
+                },
+                "example": {
+                  "data": null,
+                  "message": "Success Register",
+                  "error": null
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          }
+        }
+      }
+    },
+    "/api/login": {
+      "post": {
+        "tags": ["Public API"],
+        "summary": "Login",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "password"],
+                "properties": {
+                  "email": { "type": "string", "format": "email" },
+                  "password": { "type": "string", "minLength": 8 }
+                }
+              },
+              "example": {
+                "email": "GtE9A@example.com",
+                "password": "secret1234"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebResponse"
+                },
+                "example": {
+                  "data": {
+                    "accessToken": "accessTokenHere",
+                    "refreshToken": "refreshTokenHere"
+                  },
+                  "message": "Success Login",
+                  "error": null
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          }
+        }
+      }
+    },
+    "/api/getCar": {
+      "get": {
+        "tags": ["Public API"],
+        "summary": "Get cars",
+        "parameters": [
+          { "$ref": "#/components/parameters/page" },
+          { "$ref": "#/components/parameters/limit" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebResponseWithPagination"
+                },
+                "example": {
+                  "data": [
+                    {
+                      "name": "innova",
+                      " id": "uuid123123",
+                      "year": 2020,
+                      "brand": "Toyota",
+                      "color": "Hitam",
+                      "price": 200000,
+                      "license_car": "B1234CD",
+                      "thumbnail": "folder/file.jpg",
+                      "status": "AVAILABLE",
+                      "car_image": [
+                        {
+                          "id": "uuid345345",
+                          "image_url": "folder/file.jpg",
+                          "car_id": "uuid123123"
+                        },
+                        {
+                          "id": "uuid345345",
+                          "image_url": "folder/file.jpg",
+                          "car_id": "uuid123123"
+                        }
+                      ]
+                    }
+                  ],
+                  "message": null,
+                  "error": null,
+                  "pagination": {
+                    "page": 1,
+                    "per_page": 10,
+                    "total_page": 1,
+                    "total_data": 1
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          }
+        }
+      }
+    },
+    "/api/getCarDetail/{id}": {
+      "get": {
+        "tags": ["Public API"],
+        "summary": "Get car detail",
+        "parameters": [{ "$ref": "#/components/parameters/id" }],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebResponse"
+                },
+                "example": {
+                  "name": "innova",
+                  " id": "uuid123123",
+                  "year": 2020,
+                  "brand": "Toyota",
+                  "color": "Hitam",
+                  "price": 200000,
+                  "license_car": "B1234CD",
+                  "thumbnail": "folder/file.jpg",
+                  "status": "AVAILABLE",
+                  "car_image": [
+                    {
+                      "id": "uuid345345",
+                      "image_url": "folder/file.jpg",
+                      "car_id": "uuid123123"
+                    },
+                    {
+                      "id": "uuid345345",
+                      "image_url": "folder/file.jpg",
+                      "car_id": "uuid123123"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          }
+        }
+      }
+    },
+
+    "/api/auth/refreshtoken": {
+      "post": {
+        "tags": ["Auth API"],
+        "summary": "Refresh token",
+        "responses": {
+          "200": {
+            "description": "Success Refresh Token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebResponse"
+                },
+                "example": {
+                  "data": {
+                    "accessToken": "accessToken"
+                  },
+                  "message": "Success Refresh Token",
+                  "error": null
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": ["Auth API"],
+        "summary": "Logout",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebResponse"
+                },
+                "example": {
+                  "data": null,
+                  "message": "Success Logout",
+                  "error": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/current": {
+      "get": {
+        "tags": ["Auth API"],
+        "summary": "Current user",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebResponse"
+                },
+                "example": {
+                  "data": {
+                    "id": "uuid123123",
+                    "name": "John Doe",
+                    "email": "GtE9A@example.com",
+                    "role": "admin",
+                    "phone_number": "1234567890",
+                    "address": null,
+                    "avatar": "folder/file.jpg"
+                  },
+                  "message": "Success get current user",
+                  "error": null
+                }
+              }
+            },
+            "description": "Success get current user"
+          }
+        }
+      },
+
+      "put": {
+        "tags": ["Auth API"],
+        "summary": "Update user",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string" },
+                  "phone_number": { "type": "string", "nullable": true },
+                  "address": { "type": "string", "nullable": true }
+                },
+                "example": {
+                  "name": "John Doe",
+                  "phone_number": "1234567890",
+                  "address": "Jl. Raya"
+                },
+                "required": ["name"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebResponse"
+                },
+                "example": {
+                  "data": {
+                    "id": "uuid123123",
+                    "name": "John Doe",
+                    "email": "GtE9A@example.com",
+                    "role": "admin",
+                    "phone_number": "1234567890",
+                    "address": null,
+                    "avatar": "folder/file.jpg"
+                  },
+                  "message": "Success update current user",
+                  "error": null
+                }
+              }
+            },
+            "description": "Success update current user"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          }
+        }
+      }
+    },
+    "/api/auth/changePassword": {
+      "post": {
+        "tags": ["Auth API"],
+        "summary": "Change password",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": {
+                "password": "oldPassword123",
+                "new_password": "newPassword123",
+                "confirm_password": "newPassword123"
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": { "type": "string", "minLength": 8 },
+                  "new_password": { "type": "string", "minLength": 8 },
+                  "confirm_password": { "type": "string", "minLength": 8 }
+                },
+                "required": ["password", "new_password", "confirm_password"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebResponse"
+                },
+                "example": {
+                  "data": null,
+                  "message": "Success Update Password",
+                  "error": null
+                }
+              }
+            },
+            "description": "Success Update Password"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          }
+        }
+      }
+    },
+    "/api/auth/updateImage": {
+      "put": {
+        "tags": ["Auth API"],
+        "summary": "Update avatar",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "avatar": {
+                    "type": "object",
+                    "format": "binary",
+                    "description": "Avatar image (1 file)"
+                  }
+                },
+                "required": ["avatar"]
+              },
+              "example": {
+                "avatar": "folder/file.jpg"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebResponse"
+                },
+                "example": {
+                  "data": {
+                    "id": "uuid123123",
+                    "name": "John Doe",
+                    "email": "GtE9A@example.com",
+                    "role": "admin",
+                    "phone_number": "1234567890",
+                    "address": null,
+                    "avatar": "folder/file.jpg"
+                  },
+                  "message": "Success Update Avatar",
+                  "error": null
+                }
+              }
+            },
+            "description": "Success Update Avatar"
+          }
+        }
+      }
+    },
+
+    "/api/admin/createCar": {
+      "post": {
+        "tags": ["Admin API"],
+        "summary": "Create car",
+        "requestBody": {
+          "$ref": "#/components/requestBodies/RequestCar"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/ResponseCar"
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/admin/updateCar/{id}": {
+      "put": {
+        "tags": ["Admin API"],
+        "summary": "Update car",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/RequestCar"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/ResponseCar"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/admin/updateCarImage/{id}": {
+      "patch": {
+        "tags": ["Admin API"],
+        "summary": "Update car image",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "requestBody": {
+          "description": "",
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "thumbnail": {
+                    "type": "object",
+                    "format": "binary",
+                    "description": "Car image (1 file)"
+                  },
+                  "new_image": {
+                    "type": "object",
+                    "format": "binary"
+                  },
+                  "car_image": {
+                    "type": "array",
+                    "maximum": 3,
+                    "items": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "id": { "type": "string" },
+                        "image_url": { "type": "string" },
+                        "image": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "required": ["image"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/ResponseCar"
+          }
+        }
+      }
+    },
+    "/api/admin/deleteCar/{id}": {
+      "delete": {
+        "tags": ["Admin API"],
+        "summary": "Delete car",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebResponse"
+                },
+                "example": {
+                  "data": null,
+                  "message": "Success Delete Car",
+                  "error": null
+                }
+              }
+            },
+            "description": "Success Delete Car"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+
+    "/api/user/history": {
+      "get": {
+        "tags": ["User API"],
+        "summary": "Get user history",
+        "parameters": [
+          { "$ref": "#/components/parameters/page" },
+          { "$ref": "#/components/parameters/limit" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebResponseWithPagination"
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": "uuid",
+                      "start_date": "2023-01-01",
+                      "end_date": "2023-01-05",
+                      "created_at": "2023-01-01",
+                      "total_price": "1000000",
+                      "car_name": "Toyota Avanza",
+                      "car_brand": "Toyota",
+                      "car_color": "White",
+                      "license_car": "B 1234 AB",
+                      "thumbnail": "https://example.com/thumbnail.jpg",
+                      "order_id": "uuid",
+                      "payment_type": "BCA_VA",
+                      "status": "PAID"
+                    }
+                  ],
+                  "message": null,
+                  "error": null,
+                  "pagination": {
+                    "page": 1,
+                    "per_page": 10,
+                    "total_page": 1,
+                    "total_data": 1
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          }
+        }
+      }
+    },
+    "/api/user/payment": {
+      "post": {
+        "tags": ["User API"],
+        "summary": "Payment",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "start_date": { "type": "string", "format": "date" },
+                  "end_date": { "type": "string", "format": "date" },
+                  "total_price": { "type": "number" },
+                  "car_id": { "type": "string" },
+                  "user_id": { "type": "string" }
+                },
+                "required": [
+                  "start_date",
+                  "end_date",
+                  "total_price",
+                  "car_id",
+                  "user_id"
+                ]
+              },
+              "example": {
+                "start_date": "2023-01-01",
+                "end_date": "2023-01-05",
+                "total_price": 1000000,
+                "car_id": "uuid",
+                "user_id": "uuid"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success Payment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebResponse"
+                },
+                "example": {
+                  "data": { "token": "paymentTokenHere" },
+                  "message": null,
+                  "error": null
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    }
+  },
+
+  "components": {
+    "schemas": {
+      "ResponseUser": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "email": { "type": "string", "format": "email" },
+          "role": { "type": "string", "enum": ["user", "admin"] },
+          "phone_number": { "type": "string" },
+          "address": { "type": "string" },
+          "avatar": { "type": "string" }
+        }
+      },
+
+      "ResponseCar": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "price": { "type": "number" },
+          "brand": { "type": "string" },
+          "color": { "type": "string" },
+          "year": { "type": "number" },
+          "thumbnail": { "type": "string" },
+          "license_car": { "type": "string", "maxLength": 10 },
+          "status": { "type": "string", "enum": ["available", "unavailable"] },
+          "car_image": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string" },
+                "image_url": { "type": "string" },
+                "car_id": { "type": "string" }
+              }
+            }
+          }
+        }
+      },
+
+      "Pagination": {
+        "type": "object",
+        "properties": {
+          "page": { "type": "integer" },
+          "per_page": { "type": "integer" },
+          "total_page": { "type": "integer" },
+          "total_data": { "type": "integer" },
+          "has_next": { "type": "boolean" }
+        }
+      },
+
+      "WebResponse": {
+        "properties": {
+          "error": {
+            "oneOf": [
+              { "type": "string" },
+              {
+                "type": "array",
+                "items": {
+                  "oneOf": [{ "type": "object" }, { "type": "string" }]
+                }
+              },
+              { "type": "object" }
+            ],
+            "nullable": true,
+            "default": null
+          },
+          "message": { "type": "string", "nullable": true, "default": null },
+          "data": {
+            "type": "object",
+            "nullable": true,
+            "default": null
+          }
+        }
+      },
+
+      "WebResponseWithPagination": {
+        "properties": {
+          "error": {
+            "oneOf": [
+              { "type": "string" },
+              {
+                "type": "array",
+                "items": {
+                  "oneOf": [{ "type": "object" }, { "type": "string" }]
+                }
+              },
+              { "type": "object" }
+            ],
+            "nullable": true,
+            "default": null
+          },
+          "message": { "type": "string", "nullable": true, "default": null },
+          "data": {
+            "type": "array",
+            "items": { "oneOf": [{ "type": "object" }, { "type": "string" }] },
+            "nullable": true,
+            "default": null
+          },
+          "pagination": { "type": "object" }
+        }
+      }
+    },
+
+    "parameters": {
+      "id": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string" },
+        "example": "uuid"
+      },
+      "page": {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "integer", "minimum": 1, "default": 1 },
+        "example": 1
+      },
+      "limit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "integer", "minimum": 1, "default": 10 },
+        "example": 10
+      }
+    },
+
+    "requestBodies": {
+      "RequestCar": {
+        "content": {
+          "multipart/form-data": {
+            "example": {
+              "name": "Toyota Avanza",
+              "price": 500000,
+              "brand": "Toyota",
+              "color": "Black",
+              "year": 2020,
+              "thumbnail": "file",
+              "license_car": "B 1234 CD",
+              "car_image": ["file1.jpg", "file2.jpg", "file3.jpg"]
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" },
+                "price": { "type": "number" },
+                "brand": { "type": "string" },
+                "color": { "type": "string" },
+                "year": { "type": "number" },
+                "license_car": { "type": "string", "maxLength": 10 },
+                "thumbnail": {
+                  "type": "string",
+                  "format": "binary",
+                  "description": "Thumbnail image (1 file)"
+                },
+                "car_image": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "maxItems": 3,
+                  "description": "Car images (max 3 files)"
+                }
+              },
+              "required": [
+                "name",
+                "price",
+                "brand",
+                "color",
+                "year",
+                "thumbnail",
+                "license_car",
+                "status",
+                "car_image"
+              ],
+              "description": "multipart accept extension '.jpg', '.jpeg', '.png', '.webp'"
+            }
+          }
+        }
+      }
+    },
+
+    "responses": {
+      "Unauthorized": {
+        "description": "unauthorized",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WebResponse"
+            },
+            "example": {
+              "data": null,
+              "message": "Unauthorized",
+              "error": null
+            }
+          }
+        }
+      },
+
+      "400": {
+        "description": "Validation Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WebResponse"
+            },
+            "examples": {
+              "validationError": {
+                "description": "Validation Error",
+                "summary": "Validation Error",
+                "value": {
+                  "data": null,
+                  "message": null,
+                  "error": [
+                    "The email field is required.",
+                    "The password field is required."
+                  ]
+                }
+              },
+              "BadRequest": {
+                "description": "BadRequest",
+                "summary": "BadRequest",
+                "value": {
+                  "data": null,
+                  "message": "Data Not Found",
+                  "error": null
+                }
+              }
+            }
+          }
+        }
+      },
+
+      "404": {
+        "description": "Data Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WebResponse"
+            },
+            "example": {
+              "description": "Validation Error",
+              "summary": "Validation Error",
+              "value": {
+                "data": null,
+                "message": null,
+                "error": "Data Not Found"
+              }
+            }
+          }
+        }
+      },
+
+      "ResponseCar": {
+        "description": "Success Create dan Update Car",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WebResponse"
+            },
+            "example": {
+              "data": {
+                "id": "uuid123123",
+                "name": "Toyota Avanza",
+                "price": 500000,
+                "brand": "Toyota",
+                "color": "Black",
+                "year": 2020,
+                "license_car": "B 1234 CD",
+                "status": "available",
+                "thumbnail": "folder/file.jpg",
+                "car_image": [
+                  "folder/file1.jpg",
+                  "folder/file2.jpg",
+                  "folder/file3.jpg"
+                ]
+              },
+              "message": "Success Create, Update,dan Delete Car",
+              "error": null
+            }
+          }
+        }
+      }
+    }
+  }
+}
