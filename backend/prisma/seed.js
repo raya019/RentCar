@@ -1,8 +1,6 @@
-import { PrismaClient } from '@prisma/client'
 import bcrypt from 'bcrypt'
 import { DEAFULT_AVATAR } from '../src/util/MultiPart.js'
-
-const prisma = new PrismaClient()
+import { prismaClient as prisma } from '../src/util/PrismaClient.js'
 
 const carEntries = [
   {

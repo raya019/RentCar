@@ -60,7 +60,7 @@ onUnmounted(() => {
         <SheetContent side="left" class="p-4">
           <h2 class="mb-4 text-lg font-bold">Admin Panel</h2>
           <div class="flex flex-col gap-2">
-            <Button variant="ghost" @click="router.push({ name: 'container' })">Home</Button>
+            <Button variant="ghost" @click="router.push({ name: 'adminHome' })">Home</Button>
             <Button variant="ghost" @click="router.push({ name: 'create' })">Create Car</Button>
           </div>
         </SheetContent>

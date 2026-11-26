@@ -10,16 +10,25 @@ export const useUser = defineStore('user', () => {
   const router = useRouter()
   const data = ref(null)
 
+  function formatError(error) {
+    const msg = error.response?.data?.error
+    return Array.isArray(msg) ? msg.join(', ') : msg || 'Request failed'
+  }
+
   async function onRefreshToken() {
     try {
       const response = await postApi('auth/refreshtoken')
       if (response.status === 200) {
         data.value = response.data
+        const newToken = response.data?.data?.accessToken
+        session.setToken(newToken)
+        return newToken
       }
     } catch (error) {
       session.clearToken()
 
       await router.replace({ name: 'login' })
+      throw error
     }
   }
 
@@ -59,7 +68,7 @@ export const useUser = defineStore('user', () => {
     } catch (error) {
       console.log(error)
 
-      toast.error(error.response.data.error)
+      toast.error(formatError(error))
     }
   }
 
@@ -70,7 +79,7 @@ export const useUser = defineStore('user', () => {
         toast.success(response.data.message)
       }
     } catch (error) {
-      toast.error(error.response.data.error)
+      toast.error(formatError(error))
       console.log(error)
     }
   }

@@ -1,34 +1,29 @@
-import { copyFile, unlink } from 'fs/promises'
 import { join } from 'path'
-import { cwd } from 'process'
 import supertest from 'supertest'
-import { v4 as uuid } from 'uuid'
 import { app } from '../src/application/app.js'
-import { ResponseStatusError } from '../src/Error/ResponseStatusError.js'
 import { prismaClient } from '../src/util/PrismaClient.js'
-import { logger } from '../src/application/logger.js'
+import {
+  cleanupNewUploads,
+  clearCars,
+  clearDatabase,
+  copyTestImage,
+  createTestUser,
+  snapshotUploads,
+} from './helpers/testHelper.js'
 
-async function loginUser() {
+async function loginAdmin() {
   return await supertest(app)
-    .post('/api/auth/login')
+    .post('/api/login')
     .send({ email: 'admin@gmail.com', password: 'admin12345' })
 }
 
-function makeImage(image) {
-  const name = `${uuid()}-${Date.now()}`
-  copyFile(
-    join(cwd(), `test/images/${image}.png`),
-    join(cwd(), `uploads/${name}.png`)
-  ).catch((err) => console.log(err))
-
-  return name
-}
-
 async function createCar(license) {
-  const image1 = makeImage('image1')
-  const image2 = makeImage('image2')
-  const image3 = makeImage('image3')
-  const image4 = makeImage('image4')
+  const [image1, image2, image3, image4] = await Promise.all([
+    copyTestImage('image1'),
+    copyTestImage('image2'),
+    copyTestImage('image3'),
+    copyTestImage('image4'),
+  ])
 
   return await prismaClient.car.create({
     data: {
@@ -43,15 +38,9 @@ async function createCar(license) {
       car_image: {
         createMany: {
           data: [
-            {
-              image_url: `uploads/${image2}.png`,
-            },
-            {
-              image_url: `uploads/${image3}.png`,
-            },
-            {
-              image_url: `uploads/${image4}.png`,
-            },
+            { image_url: `uploads/${image2}.png` },
+            { image_url: `uploads/${image3}.png` },
+            { image_url: `uploads/${image4}.png` },
           ],
         },
       },
@@ -60,50 +49,39 @@ async function createCar(license) {
   })
 }
 
-async function deleteCar() {
-  const cars = await prismaClient.car.findMany({
-    where: {
-      name: 'Car 1',
-    },
-    include: {
-      car_image: true,
-    },
+beforeAll(async () => {
+  await clearDatabase()
+  await createTestUser({
+    name: 'admin',
+    email: 'admin@gmail.com',
+    password: 'admin12345',
+    role: 'ADMIN',
   })
+})
 
-  await Promise.all(
-    cars.map((item) =>
-      unlink(item.thumbnail).catch((err) => {
-        throw new ResponseStatusError(500, err.message)
-      })
-    )
-  )
-
-  await Promise.all(
-    cars.map((item) =>
-      item.car_image.map((image) => {
-        unlink(image.image_url).catch((err) => {
-          throw new ResponseStatusError(500, err.message)
-        })
-      })
-    )
-  )
-
-  await prismaClient.carImage.deleteMany()
-  await prismaClient.car.deleteMany()
-  await prismaClient.token.deleteMany()
-}
+afterAll(async () => {
+  await clearDatabase()
+  await prismaClient.$disconnect()
+})
 
 describe('POST /api/admin/createCar', () => {
   let accessToken
-  beforeEach(async () => {
-    const login = await loginUser()
+  let uploadSnapshot
 
+  beforeEach(async () => {
+    uploadSnapshot = await snapshotUploads()
+    await clearCars()
+    await prismaClient.token.deleteMany()
+
+    const login = await loginAdmin()
     accessToken = login.body.data.accessToken
-    await prismaClient.carImage.deleteMany()
-    await prismaClient.car.deleteMany()
   })
 
-  afterEach(async () => await deleteCar())
+  afterEach(async () => {
+    await clearCars()
+    await prismaClient.token.deleteMany()
+    await cleanupNewUploads(uploadSnapshot)
+  })
 
   it('should be Success create car', async () => {
     const result = await supertest(app)
@@ -119,9 +97,9 @@ describe('POST /api/admin/createCar', () => {
         license_car: 'L1234ABC',
       })
       .attach('thumbnail', join(__dirname, 'images/image1.png'))
-      .attach('car_image', join(__dirname, 'images/image1.png'))
-      .attach('car_image', join(__dirname, 'images/image2.png'))
-      .attach('car_image', join(__dirname, 'images/image3.png'))
+      .attach('new_image', join(__dirname, 'images/image1.png'))
+      .attach('new_image', join(__dirname, 'images/image2.png'))
+      .attach('new_image', join(__dirname, 'images/image3.png'))
 
     expect(result.status).toBe(200)
     expect(result.body).toBeDefined()
@@ -131,6 +109,7 @@ describe('POST /api/admin/createCar', () => {
 
   it('should be failed create car license exist', async () => {
     await createCar('L1234ABC')
+
     const result = await supertest(app)
       .post('/api/admin/createCar')
       .set('Authorization', `Bearer ${accessToken}`)
@@ -144,15 +123,15 @@ describe('POST /api/admin/createCar', () => {
         license_car: 'L1234ABC',
       })
       .attach('thumbnail', join(__dirname, 'images/image1.png'))
-      .attach('car_image', join(__dirname, 'images/image1.png'))
-      .attach('car_image', join(__dirname, 'images/image2.png'))
-      .attach('car_image', join(__dirname, 'images/image3.png'))
+      .attach('new_image', join(__dirname, 'images/image1.png'))
+      .attach('new_image', join(__dirname, 'images/image2.png'))
+      .attach('new_image', join(__dirname, 'images/image3.png'))
 
     expect(result.status).toBe(400)
     expect(result.body.error).toBe('License Car Already Exist')
   })
 
-  it('should be failed car_image >= 3', async () => {
+  it('should be failed new_image < 3', async () => {
     const result = await supertest(app)
       .post('/api/admin/createCar')
       .set('Authorization', `Bearer ${accessToken}`)
@@ -166,16 +145,16 @@ describe('POST /api/admin/createCar', () => {
         license_car: 'L1235ABC',
       })
       .attach('thumbnail', join(__dirname, 'images/image1.png'))
-      .attach('car_image', join(__dirname, 'images/image1.png'))
-      .attach('car_image', join(__dirname, 'images/image2.png'))
+      .attach('new_image', join(__dirname, 'images/image1.png'))
+      .attach('new_image', join(__dirname, 'images/image2.png'))
 
     expect(result.status).toBe(400)
     expect(result.body.error[0]).toBe(
-      'Too small: expected array to have >=3 items'
+      'Too small: expected array to have >=3 items',
     )
   })
 
-  it('should be failed car_image <= 3', async () => {
+  it('should be failed new_image > 3', async () => {
     const result = await supertest(app)
       .post('/api/admin/createCar')
       .set('Authorization', `Bearer ${accessToken}`)
@@ -189,28 +168,34 @@ describe('POST /api/admin/createCar', () => {
         license_car: 'L1235ABC',
       })
       .attach('thumbnail', join(__dirname, 'images/image1.png'))
-      .attach('car_image', join(__dirname, 'images/image1.png'))
-      .attach('car_image', join(__dirname, 'images/image2.png'))
-      .attach('car_image', join(__dirname, 'images/image2.png'))
-      .attach('car_image', join(__dirname, 'images/image2.png'))
+      .attach('new_image', join(__dirname, 'images/image1.png'))
+      .attach('new_image', join(__dirname, 'images/image2.png'))
+      .attach('new_image', join(__dirname, 'images/image2.png'))
+      .attach('new_image', join(__dirname, 'images/image2.png'))
 
     expect(result.status).toBe(400)
-    expect(result.body.error).toBe('Unexpected field')
+    expect(result.body.error).toBe('Unexpected file field')
   })
 })
 
 describe('PUT /api/admin/updateCar', () => {
   let accessToken
+  let uploadSnapshot
 
   beforeEach(async () => {
-    const login = await loginUser()
+    uploadSnapshot = await snapshotUploads()
+    await clearCars()
+    await prismaClient.token.deleteMany()
 
+    const login = await loginAdmin()
     accessToken = login.body.data.accessToken
-    await prismaClient.carImage.deleteMany()
-    await prismaClient.car.deleteMany()
   })
 
-  afterEach(async () => await deleteCar())
+  afterEach(async () => {
+    await clearCars()
+    await prismaClient.token.deleteMany()
+    await cleanupNewUploads(uploadSnapshot)
+  })
 
   it('should be Success update car', async () => {
     const car = await createCar('L1234ABC')
@@ -239,7 +224,7 @@ describe('PUT /api/admin/updateCar', () => {
     const car = await createCar('L1234ABC')
 
     const result = await supertest(app)
-      .put(`/api/admin/updateCar/123456`)
+      .put('/api/admin/updateCar/123456')
       .set('Authorization', `Bearer ${accessToken}`)
       .send({
         name: 'Car 1',
@@ -277,18 +262,24 @@ describe('PUT /api/admin/updateCar', () => {
   })
 })
 
-describe('PATCH /api/admin/updateImageCar', () => {
+describe('PATCH /api/admin/updateCarImage', () => {
   let accessToken
+  let uploadSnapshot
 
   beforeEach(async () => {
-    const login = await loginUser()
+    uploadSnapshot = await snapshotUploads()
+    await clearCars()
+    await prismaClient.token.deleteMany()
 
+    const login = await loginAdmin()
     accessToken = login.body.data.accessToken
-    await prismaClient.carImage.deleteMany()
-    await prismaClient.car.deleteMany()
   })
 
-  afterEach(async () => await deleteCar())
+  afterEach(async () => {
+    await clearCars()
+    await prismaClient.token.deleteMany()
+    await cleanupNewUploads(uploadSnapshot)
+  })
 
   it('should be Success update car image thumbnail', async () => {
     const car = await createCar('L1234ABC')
@@ -302,109 +293,67 @@ describe('PATCH /api/admin/updateImageCar', () => {
     expect(result.status).toBe(200)
     expect(result.body.message).toBe('Success Update Image Car')
 
-    const car1 = await prismaClient.car.findUnique({
-      where: {
-        id: car.id,
-      },
-      include: {
-        car_image: true,
-      },
+    const updatedCar = await prismaClient.car.findUnique({
+      where: { id: car.id },
+      include: { car_image: true },
     })
 
-    expect(result.body.data.thumbnail).toBe(car1.thumbnail)
+    expect(result.body.data.thumbnail).toBe(updatedCar.thumbnail)
+    expect(updatedCar.thumbnail).not.toBe(car.thumbnail)
   })
 
-  it('should be Success update car image send 1 car_image', async () => {
+  it('should be Success update car image send 1 new_image', async () => {
     const car = await createCar('L1234ABC')
-
-    const newImage = join(__dirname, 'images/image5.png')
-
-    const carImage = car.car_image[0]
-
-    const bodyCarImage = [
-      {
-        id: carImage.id,
-        image_url: carImage.image_url,
-        image: newImage.split('images\\')[1],
-      },
-    ]
+    const targetImage = car.car_image[0]
 
     const result = await supertest(app)
       .patch(`/api/admin/updateCarImage/${car.id}`)
       .set('Authorization', `Bearer ${accessToken}`)
       .set('Content-Type', 'multipart/form-data')
-      .attach('car_image', newImage)
-      .field('car_image_data', JSON.stringify(bodyCarImage))
+      .attach('new_image', join(__dirname, 'images/image5.png'))
+      .field('image_id', JSON.stringify([targetImage.id]))
 
     expect(result.status).toBe(200)
     expect(result.body.message).toBe('Success Update Image Car')
 
-    const car1 = await prismaClient.car.findUnique({
-      where: {
-        id: car.id,
-      },
-      include: {
-        car_image: true,
-      },
+    const updatedCar = await prismaClient.car.findUnique({
+      where: { id: car.id },
+      include: { car_image: true },
     })
 
-    expect(result.body.data.car_image[0].image_url).toBe(
-      car1.car_image[0].image_url
-    )
+    const resImg = result.body.data.car_image.find((i) => i.id === targetImage.id)
+    const dbImg = updatedCar.car_image.find((i) => i.id === targetImage.id)
+
+    expect(resImg.image_url).toBe(dbImg.image_url)
+    expect(dbImg.image_url).not.toBe(targetImage.image_url)
   })
 
-  it('should be Success update car image send 3 car_image', async () => {
+  it('should be Success update car image send 3 new_image', async () => {
     const car = await createCar('L1234ABC')
-
-    const newImage1 = join(__dirname, 'images/image5.png')
-    const newImage2 = join(__dirname, 'images/image5.png')
-    const newImage3 = join(__dirname, 'images/image5.png')
-
-    const carImage = car.car_image[0]
-
-    const bodyCarImage = [
-      {
-        id: carImage.id,
-        image_url: carImage.image_url,
-        image: newImage1.split('images\\')[1],
-      },
-      {
-        id: carImage.id,
-        image_url: carImage.image_url,
-        image: newImage2.split('images\\')[1],
-      },
-      {
-        id: carImage.id,
-        image_url: carImage.image_url,
-        image: newImage3.split('images\\')[1],
-      },
-    ]
+    const imageIds = car.car_image.map((img) => img.id)
 
     const result = await supertest(app)
       .patch(`/api/admin/updateCarImage/${car.id}`)
       .set('Authorization', `Bearer ${accessToken}`)
       .set('Content-Type', 'multipart/form-data')
-      .attach('car_image', newImage1)
-      .attach('car_image', newImage2)
-      .attach('car_image', newImage3)
-      .field('car_image_data', JSON.stringify(bodyCarImage))
+      .attach('new_image', join(__dirname, 'images/image5.png'))
+      .attach('new_image', join(__dirname, 'images/image6.png'))
+      .attach('new_image', join(__dirname, 'images/image7.png'))
+      .field('image_id', JSON.stringify(imageIds))
 
     expect(result.status).toBe(200)
     expect(result.body.message).toBe('Success Update Image Car')
 
-    const car1 = await prismaClient.car.findUnique({
-      where: {
-        id: car.id,
-      },
-      include: {
-        car_image: true,
-      },
+    const updatedCar = await prismaClient.car.findUnique({
+      where: { id: car.id },
+      include: { car_image: true },
     })
 
-    car.car_image.forEach((item, index) => {
-      expect(result.body.data.car_image[index].image_url).toBe(
-        car1.car_image[index].image_url
-      )
+    car.car_image.forEach((oldImg) => {
+      const resImg = result.body.data.car_image.find((i) => i.id === oldImg.id)
+      const dbImg = updatedCar.car_image.find((i) => i.id === oldImg.id)
+      expect(resImg.image_url).toBe(dbImg.image_url)
+      expect(dbImg.image_url).not.toBe(oldImg.image_url)
     })
   })
 
@@ -413,11 +362,7 @@ describe('PATCH /api/admin/updateImageCar', () => {
       .patch('/api/admin/updateCarImage/123456')
       .set('Authorization', `Bearer ${accessToken}`)
       .set('Content-Type', 'multipart/form-data')
-
       .attach('thumbnail', join(__dirname, 'images/image4.png'))
-      .attach('car_image', join(__dirname, 'images/image5.png'))
-      .attach('car_image', join(__dirname, 'images/image6.png'))
-      .attach('car_image', join(__dirname, 'images/image7.png'))
 
     expect(result.status).toBe(404)
     expect(result.body.error).toBe('Car Not Found')
@@ -426,16 +371,22 @@ describe('PATCH /api/admin/updateImageCar', () => {
 
 describe('DELETE /api/admin/deleteCar', () => {
   let accessToken
+  let uploadSnapshot
 
   beforeEach(async () => {
-    const login = await loginUser()
+    uploadSnapshot = await snapshotUploads()
+    await clearCars()
+    await prismaClient.token.deleteMany()
 
+    const login = await loginAdmin()
     accessToken = login.body.data.accessToken
-    await prismaClient.carImage.deleteMany()
-    await prismaClient.car.deleteMany()
   })
 
-  afterEach(async () => await deleteCar())
+  afterEach(async () => {
+    await clearCars()
+    await prismaClient.token.deleteMany()
+    await cleanupNewUploads(uploadSnapshot)
+  })
 
   it('should be Success delete car', async () => {
     const car = await createCar('L1234ABC')
@@ -449,9 +400,7 @@ describe('DELETE /api/admin/deleteCar', () => {
     expect(result.body.message).toBe('Success Delete Car')
 
     const carExist = await prismaClient.car.count({
-      where: {
-        id: car.id,
-      },
+      where: { id: car.id },
     })
     expect(carExist).toBe(0)
   })
@@ -466,21 +415,22 @@ describe('DELETE /api/admin/deleteCar', () => {
   })
 })
 
-describe('GET /api/admin/current', () => {
+describe('GET /api/auth/current (admin)', () => {
   let accessToken
 
   beforeEach(async () => {
-    const login = await loginUser()
-
+    await prismaClient.token.deleteMany()
+    const login = await loginAdmin()
     accessToken = login.body.data.accessToken
   })
 
   it('should be Success current admin', async () => {
     const result = await supertest(app)
-      .get(`/api/admin/current`)
+      .get('/api/auth/current')
       .set('Authorization', `Bearer ${accessToken}`)
 
     expect(result.status).toBe(200)
     expect(result.body.data).toBeDefined()
+    expect(result.body.data.role).toBe('ADMIN')
   })
 })

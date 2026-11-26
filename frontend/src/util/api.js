@@ -31,24 +31,27 @@ instance.interceptors.response.use(
   },
   async (error) => {
     const originalRequest = error.config
-    if (error.response.status === 401 && !originalRequest._retry) {
+    const isAuthEndpoint =
+      originalRequest?.url?.includes('auth/refreshtoken') ||
+      originalRequest?.url?.includes('auth/logout') ||
+      originalRequest?.url?.includes('login')
+
+    if (error.response?.status === 401 && !originalRequest._retry && !isAuthEndpoint) {
       originalRequest._retry = true
       try {
         const refreshToken = useUser()
         const session = useSession()
 
-        await refreshToken.onRefreshToken()
+        const newAccessToken = await refreshToken.onRefreshToken()
 
-        originalRequest.headers['Authorization'] = `Bearer ${refreshToken.data.accesstoken}`
+        originalRequest.headers['Authorization'] = `Bearer ${newAccessToken}`
 
-        session.setToken(refreshToken.data.accessToken)
+        session.setToken(newAccessToken)
 
         return instance(originalRequest)
       } catch (e) {
-        const logout = useUser()
         const session = useSession()
 
-        logout.onLogout()
         session.clearToken()
 
         return Promise.reject(error)

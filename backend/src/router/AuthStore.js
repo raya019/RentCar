@@ -5,10 +5,11 @@ import { uploads } from '../util/MultiPart.js'
 
 export const routeAuth = new express.Router()
 
-routeAuth.use(authJwt)
-
 routeAuth.post('/refreshtoken', UserController.refreshToken)
 routeAuth.post('/logout', UserController.logout)
+
+routeAuth.use(authJwt)
+
 routeAuth.get('/current', UserController.current)
 routeAuth.put('/current', UserController.updateUser)
 routeAuth.post('/changePassword', UserController.changeUserPassword)

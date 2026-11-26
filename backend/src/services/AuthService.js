@@ -119,7 +119,7 @@ async function refreshToken(req, res) {
 
       if (!exist) {
         await prisma.token.deleteMany({
-          where: { userId: payloadBody.id },
+          where: { user_id: payloadBody.id },
         })
         throw new ResponseStatusError(401, 'Unauthorized')
       }
@@ -172,6 +172,10 @@ async function refreshToken(req, res) {
 
 async function logout(req, res) {
   const cookie = req.cookies['refreshToken']
+
+  if (!cookie) {
+    throw new ResponseStatusError(401, 'Unauthorized')
+  }
 
   const token = await prismaClient.token.findFirst({
     where: {

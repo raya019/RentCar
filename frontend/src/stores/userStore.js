@@ -23,19 +23,22 @@ export const useHistoryPayment = defineStore('historyPayment', () => {
   const pagination = ref(null)
   const isLoading = ref(false)
 
+  function formatDates(items) {
+    return items.map((item) => ({
+      ...item,
+      created_at: item.created_at.split('T')[0],
+      start_date: item.start_date.split('T')[0],
+      end_date: item.end_date.split('T')[0],
+    }))
+  }
+
   async function getHistory() {
     try {
       isLoading.value = true
       const response = await getHeaderApi(`user/history?page=${page.value}&limit=4`)
       if (response.status === 200) {
-        data.value = response.data.data
+        data.value = formatDates(response.data.data)
         pagination.value = response.data.pagination
-        data.value.map((item) => {
-          item.created_at = item.created_at.split('T')[0]
-          item.start_date = item.start_date.split('T')[0]
-          item.end_date = item.end_date.split('T')[0]
-          return item
-        })
       }
     } catch (error) {
       console.log(error)
@@ -50,7 +53,7 @@ export const useHistoryPayment = defineStore('historyPayment', () => {
     try {
       const response = await getHeaderApi(`user/history?page=${page.value}&limit=4`)
       if (response.status === 200) {
-        data.value = [...data.value, ...response.data.data]
+        data.value = [...data.value, ...formatDates(response.data.data)]
         pagination.value = response.data.pagination
       }
     } catch (error) {

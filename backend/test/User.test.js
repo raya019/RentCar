@@ -1,29 +1,40 @@
+import jwt from 'jsonwebtoken'
+import { join } from 'path'
 import supertest from 'supertest'
 import { app } from '../src/application/app.js'
 import { prismaClient } from '../src/util/PrismaClient.js'
-import { join } from 'path'
-import jwt from 'jsonwebtoken'
+import {
+  cleanupNewUploads,
+  clearDatabase,
+  createTestUser,
+  snapshotUploads,
+} from './helpers/testHelper.js'
 
 async function loginUser() {
   return await supertest(app)
-    .post('/api/auth/login')
+    .post('/api/login')
     .send({ email: 'john@gmail.com', password: 'rahasia1234' })
 }
 
-describe('GET /api/user/current', () => {
+afterAll(async () => {
+  await clearDatabase()
+  await prismaClient.$disconnect()
+})
+
+describe('GET /api/auth/current', () => {
   let accessToken
 
   beforeEach(async () => {
-    await prismaClient.token.deleteMany()
+    await clearDatabase()
+    await createTestUser()
 
     const login = await loginUser()
-
     accessToken = login.body.data.accessToken
   })
 
   it('should be success get current user', async () => {
     const result = await supertest(app)
-      .get('/api/user/current')
+      .get('/api/auth/current')
       .set('Authorization', `Bearer ${accessToken}`)
 
     expect(result.status).toBe(200)
@@ -34,7 +45,7 @@ describe('GET /api/user/current', () => {
 
   it('should be failed get current user', async () => {
     const result = await supertest(app)
-      .get('/api/user/current')
+      .get('/api/auth/current')
       .set('Authorization', `${accessToken}`)
 
     expect(result.status).toBe(401)
@@ -42,20 +53,20 @@ describe('GET /api/user/current', () => {
   })
 })
 
-describe('POST /api/user/changePassword', () => {
+describe('POST /api/auth/changePassword', () => {
   let accessToken
 
   beforeEach(async () => {
-    await prismaClient.token.deleteMany()
+    await clearDatabase()
+    await createTestUser()
 
     const login = await loginUser()
-
     accessToken = login.body.data.accessToken
   })
 
   it('should be success change password', async () => {
     const result = await supertest(app)
-      .post('/api/user/changePassword')
+      .post('/api/auth/changePassword')
       .set('Authorization', `Bearer ${accessToken}`)
       .send({
         password: 'rahasia1234',
@@ -69,7 +80,7 @@ describe('POST /api/user/changePassword', () => {
 
   it('should be failed change password', async () => {
     const result = await supertest(app)
-      .post('/api/user/changePassword')
+      .post('/api/auth/changePassword')
       .set('Authorization', `Bearer ${accessToken}`)
       .send({
         password: 'rahasia12345',
@@ -81,9 +92,9 @@ describe('POST /api/user/changePassword', () => {
     expect(result.body.error).toBe('Incorrect Password')
   })
 
-  it('should be failed confim password does not match', async () => {
+  it('should be failed confirm password does not match', async () => {
     const result = await supertest(app)
-      .post('/api/user/changePassword')
+      .post('/api/auth/changePassword')
       .set('Authorization', `Bearer ${accessToken}`)
       .send({
         password: 'rahasia1234',
@@ -92,24 +103,24 @@ describe('POST /api/user/changePassword', () => {
       })
 
     expect(result.status).toBe(400)
-    // expect(result.body.data.error).toBe('Incorrect Password')
-    expect(result.body.error).toBe('Password confirmation does not match')
+    expect(result.body.error[0]).toBe('Password confirmation does not match')
   })
 })
 
-describe('PUT /api/user/current', () => {
+describe('PUT /api/auth/current', () => {
   let accessToken
 
   beforeEach(async () => {
-    await prismaClient.token.deleteMany()
-    const login = await loginUser()
+    await clearDatabase()
+    await createTestUser()
 
+    const login = await loginUser()
     accessToken = login.body.data.accessToken
   })
 
   it('should be success update user', async () => {
     const result = await supertest(app)
-      .put('/api/user/current')
+      .put('/api/auth/current')
       .set('Authorization', `Bearer ${accessToken}`)
       .send({
         name: 'John',
@@ -127,35 +138,41 @@ describe('PUT /api/user/current', () => {
 
   it('should be failed update user', async () => {
     const result = await supertest(app)
-      .put('/api/user/current')
+      .put('/api/auth/current')
       .set('Authorization', `Bearer ${accessToken}`)
       .send({
-        name: 'John',
+        name: '',
         phone_number: '081234567890',
-        address: '',
+        address: 'Jalan Jalan',
       })
 
     expect(result.status).toBe(400)
     expect(result.body.error[0]).toBe(
-      'Too small: expected string to have >=1 characters'
+      'Too small: expected string to have >=1 characters',
     )
   })
 })
 
-describe('PUT /api/user/updateImage', () => {
+describe('PUT /api/auth/updateImage', () => {
   let accessToken
-  let login
+  let uploadSnapshot
 
   beforeEach(async () => {
-    await prismaClient.token.deleteMany()
-    login = await loginUser()
+    uploadSnapshot = await snapshotUploads()
+    await clearDatabase()
+    await createTestUser()
 
+    const login = await loginUser()
     accessToken = login.body.data.accessToken
+  })
+
+  afterEach(async () => {
+    await cleanupNewUploads(uploadSnapshot)
   })
 
   it('should be success update image', async () => {
     const result = await supertest(app)
-      .put('/api/user/updateImage')
+      .put('/api/auth/updateImage')
       .set('Authorization', `Bearer ${accessToken}`)
       .attach('avatar', join(__dirname, 'images/image1.png'))
 

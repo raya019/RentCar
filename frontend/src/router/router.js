@@ -86,10 +86,8 @@ router.beforeEach(async (to, from, next) => {
   const user = useUser()
 
   if (session.isAuth && (to.name === 'login' || to.name === 'register')) {
-    console.log('sudah login')
-
     if (session.role === 'admin') {
-      return { name: 'adminHome' }
+      return next({ name: 'adminHome' })
     } else {
       return next({ name: 'home' })
     }

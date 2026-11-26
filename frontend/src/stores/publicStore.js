@@ -48,8 +48,9 @@ export const useRegister = defineStore('register', () => {
         await route.push({ name: 'login' })
       }
     } catch (error) {
-      if (error.status === 400) {
-        toast.error(error.response.data)
+      if (error.response?.status === 400) {
+        const msg = error.response.data?.error
+        toast.error(Array.isArray(msg) ? msg.join(', ') : msg || 'Register failed')
       }
     }
   }
@@ -84,8 +85,9 @@ export const useLogin = defineStore('login', () => {
     } catch (error) {
       console.log(error)
 
-      if (error.status === 400) {
-        toast.error(error.response.data.error)
+      if (error.response?.status === 400) {
+        const msg = error.response.data?.error
+        toast.error(Array.isArray(msg) ? msg.join(', ') : msg || 'Login failed')
       }
     }
   }
@@ -102,10 +104,12 @@ export const useCarPagination = defineStore('carPagination', () => {
   const hasNext = ref(null)
   const pagination = ref(null)
   const page = ref(1)
+  const currentLimit = ref(6)
   const isLoading = ref(true)
   const isScrollLoading = ref(false)
 
-  async function get(limit) {
+  async function get(limit = currentLimit.value) {
+    currentLimit.value = limit
     try {
       const response = await getApi(`getCar?page=${page.value}&limit=${limit}`)
       data.value = response.data.data
@@ -121,10 +125,10 @@ export const useCarPagination = defineStore('carPagination', () => {
 
   async function getScroll() {
     isScrollLoading.value = true
-    page.value = +1
+    page.value += 1
 
     try {
-      const response = await getApi(`getCar?page=${page.value}&limit=6`)
+      const response = await getApi(`getCar?page=${page.value}&limit=${currentLimit.value}`)
       data.value = [...data.value, ...response.data.data]
 
       hasNext.value = response.data.pagination.has_next

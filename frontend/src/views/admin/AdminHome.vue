@@ -41,7 +41,7 @@ function editImageOpen(data) {
 watch(
   () => car.page,
   async () => {
-    await car.get()
+    await car.get(4)
   },
 )
 

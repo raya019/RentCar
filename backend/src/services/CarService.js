@@ -1,3 +1,4 @@
+import { ZodError } from 'zod'
 import { unlink } from 'fs/promises'
 import { join } from 'path'
 import { cwd } from 'process'
@@ -188,8 +189,8 @@ async function updateCarImage(req) {
 
     const requestUpdate = validate(SchemaCar.updateCarImage, {
       thumbnail: req.files?.thumbnail?.[0]?.path,
-      new_image: req.files?.['new_image']?.map((f) => f.path) || null,
-      image_id: req.body.image_id ? JSON.parse(req.body.image_id) : null,
+      new_image: req.files?.['new_image']?.map((f) => f.path) || undefined,
+      image_id: req.body.image_id ? JSON.parse(req.body.image_id) : undefined,
     })
 
     const result = await prismaClient.$transaction(async (prisma) => {
@@ -245,6 +246,9 @@ async function updateCarImage(req) {
     return responseCar(result)
   } catch (error) {
     await cleanupFiles(req.files)
+    if (error instanceof ResponseStatusError || error instanceof ZodError) {
+      throw error
+    }
     throw new ResponseStatusError(500, error.message)
   }
 }

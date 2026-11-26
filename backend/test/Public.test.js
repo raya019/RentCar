@@ -1,14 +1,15 @@
 import supertest from 'supertest'
 import { app } from '../src/application/app.js'
 import { prismaClient } from '../src/util/PrismaClient.js'
+import { clearCars, clearDatabase, createTestUser } from './helpers/testHelper.js'
 
 async function loginUser() {
   return await supertest(app)
-    .post('/api/auth/login')
+    .post('/api/login')
     .send({ email: 'john@gmail.com', password: 'rahasia1234' })
 }
 
-async function car() {
+async function seedCars() {
   for (let index = 0; index < 12; index++) {
     await prismaClient.car.create({
       data: {
@@ -41,18 +42,29 @@ async function car() {
   }
 }
 
-describe('POST /api/auth/register', () => {
+afterAll(async () => {
+  await clearDatabase()
+  await prismaClient.$disconnect()
+})
+
+describe('POST /api/register', () => {
+  beforeEach(async () => {
+    await clearDatabase()
+  })
+
   it('should be success register', async () => {
     const result = await supertest(app)
-      .post('/api/auth/register')
+      .post('/api/register')
       .send({ name: 'john', email: 'john@gmail.com', password: 'rahasia1234' })
 
     expect(result.status).toBe(200)
     expect(result.body.message).toBe('Success Register')
   })
 
-  it('should be failed register ', async () => {
-    const result = await supertest(app).post('/api/auth/register').send({
+  it('should be failed register', async () => {
+    await createTestUser()
+
+    const result = await supertest(app).post('/api/register').send({
       name: 'john12',
       email: 'john@gmail.com',
       password: 'rahasia1234',
@@ -63,10 +75,15 @@ describe('POST /api/auth/register', () => {
   })
 })
 
-describe('POST /api/auth/login', () => {
-  it('should be success login ', async () => {
+describe('POST /api/login', () => {
+  beforeEach(async () => {
+    await clearDatabase()
+    await createTestUser()
+  })
+
+  it('should be success login', async () => {
     const result = await supertest(app)
-      .post('/api/auth/login')
+      .post('/api/login')
       .send({ email: 'john@gmail.com', password: 'rahasia1234' })
 
     expect(result.status).toBe(200)
@@ -76,9 +93,9 @@ describe('POST /api/auth/login', () => {
     expect(result.body.message).toBe('Success Login')
   })
 
-  it('should be failed login ', async () => {
+  it('should be failed login', async () => {
     const result = await supertest(app)
-      .post('/api/auth/login')
+      .post('/api/login')
       .send({ email: 'john@gmail.com', password: 'rahasia1234234' })
 
     expect(result.status).toBe(400)
@@ -86,10 +103,14 @@ describe('POST /api/auth/login', () => {
   })
 })
 
-describe('POST /api/auth/refreshToken', () => {
-  it('should be success refreshToken ', async () => {
-    const login = await loginUser()
+describe('POST /api/auth/refreshtoken', () => {
+  beforeEach(async () => {
+    await clearDatabase()
+    await createTestUser()
+  })
 
+  it('should be success refreshToken', async () => {
+    const login = await loginUser()
     const cookies = login.headers['set-cookie'].toString()
 
     const result = await supertest(app)
@@ -102,7 +123,7 @@ describe('POST /api/auth/refreshToken', () => {
     expect(result.body.message).toBe('Success Refresh Token')
   })
 
-  it('should be failed refreshToken ', async () => {
+  it('should be failed refreshToken', async () => {
     const result = await supertest(app).post('/api/auth/refreshtoken')
 
     expect(result.status).toBe(401)
@@ -111,9 +132,13 @@ describe('POST /api/auth/refreshToken', () => {
 })
 
 describe('POST /api/auth/logout', () => {
-  it('should be success logout ', async () => {
-    const login = await loginUser()
+  beforeEach(async () => {
+    await clearDatabase()
+    await createTestUser()
+  })
 
+  it('should be success logout', async () => {
+    const login = await loginUser()
     const cookies = login.headers['set-cookie'].toString()
 
     const result = await supertest(app)
@@ -125,7 +150,7 @@ describe('POST /api/auth/logout', () => {
     expect(result.body.message).toBe('Success Logout')
   })
 
-  it('should be failed logout ', async () => {
+  it('should be failed logout', async () => {
     const result = await supertest(app)
       .post('/api/auth/logout')
       .set('Cookie', 'refreshToken=kjadhfjkhsdjkf')
@@ -137,12 +162,12 @@ describe('POST /api/auth/logout', () => {
 
 describe('GET /api/getCar', () => {
   beforeEach(async () => {
-    await car()
+    await clearCars()
+    await seedCars()
   })
 
   afterEach(async () => {
-    await prismaClient.carImage.deleteMany()
-    await prismaClient.car.deleteMany()
+    await clearCars()
   })
 
   it('should be Success getcar Pagination', async () => {
@@ -150,7 +175,7 @@ describe('GET /api/getCar', () => {
       .get('/api/getCar')
       .query({ page: 1, limit: 6 })
 
-    console.info(result.body.data)
+    expect(result.status).toBe(200)
     expect(result.body.data).toBeDefined()
     expect(result.body.data.length).toBe(6)
     expect(result.body.pagination.page).toBe(1)
@@ -165,24 +190,24 @@ describe('GET /api/getCar', () => {
       .query({ page: 0, limit: 10 })
 
     expect(result.status).toBe(400)
-    expect(result.body.error).toBe('Page must be greater than 0')
+    expect(result.body.error[0]).toBe('Too small: expected number to be >=1')
   })
 })
 
-describe('GET /api/getCar/:id', () => {
+describe('GET /api/getCarDetail/:id', () => {
   beforeEach(async () => {
-    await car()
+    await clearCars()
+    await seedCars()
   })
 
   afterEach(async () => {
-    await prismaClient.carImage.deleteMany()
-    await prismaClient.car.deleteMany()
+    await clearCars()
   })
 
   it('should be Success getcar Detail', async () => {
     const result = await supertest(app).get('/api/getCarDetail/1')
 
-    console.info(result.body)
+    expect(result.status).toBe(200)
     expect(result.body.data).toBeDefined()
     expect(result.body.data.name).toBe('Car 0')
     expect(result.body.data.license_car).toBe('B-123AB0')
@@ -191,7 +216,6 @@ describe('GET /api/getCar/:id', () => {
   it('should be failed getcar Detail not found', async () => {
     const result = await supertest(app).get('/api/getCarDetail/15')
 
-    console.info(result.body)
     expect(result.status).toBe(404)
     expect(result.body.error).toBe('Car Not Found')
   })

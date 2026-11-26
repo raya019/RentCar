@@ -10,6 +10,13 @@ export const useAdmin = defineStore('admin', () => {
   const pagination = ref(null)
   const car = useCarPagination()
 
+  function showApiError(error, allowedStatuses = [400]) {
+    if (allowedStatuses.includes(error.response?.status)) {
+      const msg = error.response.data?.error
+      toast.error(Array.isArray(msg) ? msg.join(', ') : msg || 'Request failed')
+    }
+  }
+
   async function onCreateCar(formData) {
     try {
       const response = await postMultiPartApi('admin/createCar', formData)
@@ -18,9 +25,7 @@ export const useAdmin = defineStore('admin', () => {
         toast.success(response.data.message)
       }
     } catch (error) {
-      if (error.status === 400) {
-        toast.error(error.response.data.error)
-      }
+      showApiError(error, [400])
     }
   }
 
@@ -35,9 +40,7 @@ export const useAdmin = defineStore('admin', () => {
         toast.success(response.data.message)
       }
     } catch (error) {
-      if (error.status === 400) {
-        toast.error(error.response.data.error)
-      }
+      showApiError(error, [400, 404])
     }
   }
 
@@ -52,9 +55,7 @@ export const useAdmin = defineStore('admin', () => {
         toast.success(response.data.message)
       }
     } catch (error) {
-      if (error.status === 400) {
-        toast.error(error.response.data.error)
-      }
+      showApiError(error, [400, 404])
     }
   }
 
@@ -66,9 +67,7 @@ export const useAdmin = defineStore('admin', () => {
         toast.success(response.data.message)
       }
     } catch (error) {
-      if (error.status === 400 || error.status === 404) {
-        toast.error(error.response.data.error)
-      }
+      showApiError(error, [400, 404])
     }
   }
 
