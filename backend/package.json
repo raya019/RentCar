@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "jest",
-    "dev": "node index.js",
-    "start": "node index.js"
+    "dev": "node --env-file-if-exists=.env index.js index.js",
+    "start": "node --env-file-if-exists=.env index.js index.js"
   },
   "jest": {
     "setupFiles": [
